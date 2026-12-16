@@ -1,38 +1,52 @@
-shipping:
-  replicaCount: 1
-  configMap: true
-  image:
-    repository: 241227969816.dkr.ecr.us-east-1.amazonaws.com/shipping
-    tag: latest
-    pullPolicy: Always
-  service:
-    port: 8004
-    portName: http
-  env:
-    DB_HOST: mysql
-    DB_USER: shipping
-    DB_PASS: RoboShop@1
-    PORT: "8004"
-  initContainers:
-    - name: wait-for-mysql
-      image: busybox:1.36
-      command: ["sh", "-c", "until nc -z mysql 3306; do echo waiting for mysql; sleep 2; done"]
-  readinessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 40
-    periodSeconds: 10
-  livenessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 60
-    periodSeconds: 20
-  resources:
-    requests:
-      cpu: 100m
-      memory: 512Mi
-    limits:
-      cpu: "1"
-      memory: 1Gi
+name: shipping
+enabled: true
+replicas: 1
+image:
+  name: shipping
+  tag: latest
+  pullPolicy: Always
+envFrom:
+  - configMapRef:
+      name: shipping
+ports:
+  - name: http
+    containerPort: 8004
+initContainers:
+  - name: wait-for-mysql
+    image: busybox:1.36
+    command: ["sh", "-c", "until nc -z mysql 3306; do echo waiting for mysql; sleep 2; done"]
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 40
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 12
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 90
+  periodSeconds: 20
+  timeoutSeconds: 5
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 768Mi
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8004
+      targetPort: http
+configMaps:
+  - name: shipping
+    data:
+      PORT: "8004"
+      DB_HOST: mysql
+      DB_USER: shipping
+      DB_PASS: RoboShop@1
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx384m"

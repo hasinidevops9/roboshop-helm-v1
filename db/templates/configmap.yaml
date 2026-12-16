@@ -1,0 +1,16 @@
+{{- range $name, $comp := .Values.components }}
+{{- if ne $comp.enabled false }}
+{{- range $cm := $comp.configMaps }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $cm.name }}
+  namespace: {{ $.Release.Namespace }}
+  labels:
+    {{- include "app.labels" (dict "name" $name "context" $) | nindent 4 }}
+data:
+  {{- toYaml $cm.data | nindent 2 }}
+{{- end }}
+{{- end }}
+{{- end }}

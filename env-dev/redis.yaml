@@ -1,31 +1,33 @@
-redis:
-  replicaCount: 1
-  image:
-    repository: redis
-    tag: "7"
-  service:
-    port: 6379
-    portName: redis
-  persistence:
-    name: redis-data
-    size: 1Gi
-    mountPath: /data
-    accessModes:
-      - ReadWriteOnce
-  readinessProbe:
-    exec:
-      command: ["redis-cli", "ping"]
-    initialDelaySeconds: 5
-    periodSeconds: 10
-  livenessProbe:
-    exec:
-      command: ["redis-cli", "ping"]
-    initialDelaySeconds: 15
-    periodSeconds: 20
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      cpu: 500m
-      memory: 256Mi
+components:
+  redis:
+    enabled: true
+    replicas: 1
+    image:
+      repository: redis
+      tag: 7-alpine
+      pullPolicy: IfNotPresent
+    ports:
+      - name: redis
+        containerPort: 6379
+    readinessProbe:
+      tcpSocket:
+        port: redis
+      initialDelaySeconds: 5
+      periodSeconds: 10
+    livenessProbe:
+      tcpSocket:
+        port: redis
+      initialDelaySeconds: 15
+      periodSeconds: 20
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
+    service:
+      type: ClusterIP
+      ports:
+        - name: redis
+          port: 6379
+          targetPort: redis

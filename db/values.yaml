@@ -1,0 +1,3 @@
+# Component settings live in ../env-<env>/<component>.yaml.
+# Pass those files with helm -f. See ../install.sh.
+components: {}

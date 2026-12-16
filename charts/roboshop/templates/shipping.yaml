@@ -1,3 +1,0 @@
-{{- if .Values.shipping }}
-{{- include "roboshop.standard" (dict "name" "shipping" "config" .Values.shipping "ns" (include "roboshop.namespace" .)) }}
-{{- end }}

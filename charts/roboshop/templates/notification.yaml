@@ -1,3 +1,0 @@
-{{- if .Values.notification }}
-{{- include "roboshop.standard" (dict "name" "notification" "config" .Values.notification "ns" (include "roboshop.namespace" .)) }}
-{{- end }}

@@ -1,0 +1,2 @@
+{{ include "app.name" . }} release {{ .Release.Name }} is in namespace {{ .Release.Namespace }}.
+The Service name is {{ include "app.name" . }}.

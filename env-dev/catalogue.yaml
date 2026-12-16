@@ -1,39 +1,49 @@
-catalogue:
-  replicaCount: 1
-  configMap: true
-  image:
-    repository: 241227969816.dkr.ecr.us-east-1.amazonaws.com/catalogue
-    tag: latest
-    pullPolicy: Always
-  service:
-    port: 8002
-    portName: http
-  env:
-    MYSQL_HOST: mysql
-    MYSQL_USER: catalogue
-    MYSQL_PASSWORD: RoboShop@1
-    MYSQL_DATABASE: catalogue
-    PORT: "8002"
-  initContainers:
-    - name: wait-for-mysql
-      image: busybox:1.36
-      command: ["sh", "-c", "until nc -z mysql 3306; do echo waiting for mysql; sleep 2; done"]
-  readinessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 10
-    periodSeconds: 10
-  livenessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 20
-    periodSeconds: 20
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      cpu: 500m
-      memory: 256Mi
+name: catalogue
+enabled: true
+replicas: 1
+image:
+  name: catalogue
+  tag: latest
+  pullPolicy: Always
+envFrom:
+  - configMapRef:
+      name: catalogue
+ports:
+  - name: http
+    containerPort: 8002
+initContainers:
+  - name: wait-for-mysql
+    image: busybox:1.36
+    command: ["sh", "-c", "until nc -z mysql 3306; do echo waiting for mysql; sleep 2; done"]
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 10
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 20
+  periodSeconds: 20
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8002
+      targetPort: http
+configMaps:
+  - name: catalogue
+    data:
+      PORT: "8002"
+      MYSQL_HOST: mysql
+      MYSQL_USER: catalogue
+      MYSQL_PASSWORD: RoboShop@1
+      MYSQL_DATABASE: catalogue

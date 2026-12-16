@@ -1,3 +1,0 @@
-{{- if .Values.cart }}
-{{- include "roboshop.standard" (dict "name" "cart" "config" .Values.cart "ns" (include "roboshop.namespace" .)) }}
-{{- end }}

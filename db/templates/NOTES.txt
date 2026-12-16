@@ -1,0 +1,10 @@
+Roboshop data stores ({{ .Release.Name }}) are in namespace {{ .Release.Namespace }}.
+
+Components in this release:
+{{- range $name, $comp := .Values.components }}
+{{- if ne $comp.enabled false }}
+  - {{ $name }}
+{{- end }}
+{{- end }}
+
+Service DNS names stay mongodb, mysql, redis, and rabbitmq so the application chart can reach them.

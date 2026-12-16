@@ -1,84 +1,86 @@
+# Roboshop Helm. Each app is its own chart and its own release.
+#   make app appname=cart
+#   make app appname=cart ENV=qa
+#   make install ENV=dev
+#
+# Every app uses the roboshop chart. appname selects env-<ENV>/<appname>.yaml.
+
 ENV ?= dev
 ENV_DIR := env-$(ENV)
-NAMESPACE ?= roboshop
-CHART_DB := charts/roboshop-db
-CHART_APP := charts/roboshop
-DB_RELEASE := roboshop-$(ENV)-db
 
-APP_NAMES := redis rabbitmq user catalogue cart shipping payment ratings notification orders frontend
-UNINSTALL_NAMES := frontend orders notification ratings payment shipping cart catalogue user rabbitmq redis
+NAMESPACE := $(shell awk '\
+  $$0 ~ /^namespace:/ { in_ns=1; next } \
+  in_ns && $$0 ~ /^[A-Za-z]/ { in_ns=0 } \
+  in_ns && $$1 == "name:" { print $$2; exit } \
+' $(ENV_DIR)/common.yaml)
 
-# Literal '#'. Keep this out of the AWK program text.
-# A recipe that contains \# is passed to AWK as an invalid escape and warns:
-# escape sequence '\#' treated as plain '#'
-HASH := \#
+APPS := frontend catalogue user cart shipping payment ratings orders notification
 
-ifeq ($(OS),Windows_NT)
-SHELL := C:/PROGRA~1/Git/bin/bash.exe
-.SHELLFLAGS := --noprofile --norc -c
-endif
+DB_VALUES := \
+	-f $(ENV_DIR)/common.yaml \
+	-f $(ENV_DIR)/mongodb.yaml \
+	-f $(ENV_DIR)/mysql.yaml \
+	-f $(ENV_DIR)/redis.yaml \
+	-f $(ENV_DIR)/rabbitmq.yaml
 
-.PHONY: help app install-db install-app install template lint uninstall
+.DEFAULT_GOAL := help
+.PHONY: help app lint template install install-db install-app uninstall uninstall-db
 
-help: ## Show targets
-	@awk -v hash="$(HASH)" 'BEGIN {FS = ":.*" hash hash; print "Targets:"} /^[a-zA-Z0-9_.%-]+:/ { if ($$2 != "") printf "  %-16s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+help:
+	@echo "ENV=$(ENV)  namespace=$(NAMESPACE)"
+	@echo ""
+	@echo "  make app appname=cart  install ./roboshop with $(ENV_DIR)/cart.yaml"
+	@echo "  make install-db        mongodb, mysql, redis, rabbitmq"
+	@echo "  make install           install-db, then every app"
+	@echo "  make template          render db and every app"
+	@echo "  make lint              lint db and every app"
+	@echo "  make uninstall         remove every app release, then db"
+	@echo ""
+	@echo "Another environment: make app appname=cart ENV=qa"
 
-app: ## Install or upgrade one app. Example: make app appname=cart ENV=dev
-	@if [ -z "$(appname)" ]; then \
-		echo "appname is required. Example: make app appname=cart ENV=dev"; \
-		exit 1; \
-	fi
-	@case " $(APP_NAMES) " in \
-		*" $(appname) "*) ;; \
-		*) echo "Unknown appname '$(appname)'. Expected one of: $(APP_NAMES)"; exit 1 ;; \
-	esac
-	@test -f "$(ENV_DIR)/$(appname).yaml" || { echo "Missing $(ENV_DIR)/$(appname).yaml"; exit 1; }
-	helm upgrade --install "roboshop-$(ENV)-$(appname)" "$(CHART_APP)" \
-		--namespace "$(NAMESPACE)" \
+app:
+	@if [ -z "$(appname)" ]; then echo "usage: make app appname=cart"; exit 1; fi
+	@if [ ! -f "$(ENV_DIR)/$(appname).yaml" ]; then echo "missing values file: $(ENV_DIR)/$(appname).yaml"; exit 1; fi
+	helm upgrade --install $(appname) ./roboshop \
+		--namespace $(NAMESPACE) \
 		--create-namespace \
-		-f "$(ENV_DIR)/$(appname).yaml"
+		-f $(ENV_DIR)/common.yaml \
+		-f $(ENV_DIR)/$(appname).yaml
 
-install-db: ## Install or upgrade MongoDB and MySQL. Example: make install-db ENV=dev
-	helm upgrade --install "$(DB_RELEASE)" "$(CHART_DB)" \
-		--namespace "$(NAMESPACE)" \
+lint:
+	helm lint db $(DB_VALUES)
+	helm lint roboshop
+	@for app in $(APPS); do \
+	  helm lint roboshop -f $(ENV_DIR)/common.yaml -f $(ENV_DIR)/$$app.yaml; \
+	done
+
+template:
+	@helm template db ./db --namespace $(NAMESPACE) $(DB_VALUES)
+	@for app in $(APPS); do \
+	  helm template $$app ./roboshop --namespace $(NAMESPACE) -f $(ENV_DIR)/common.yaml -f $(ENV_DIR)/$$app.yaml; \
+	done
+
+install-db:
+	helm upgrade --install db ./db \
+		--namespace $(NAMESPACE) \
 		--create-namespace \
-		-f "$(ENV_DIR)/common.yaml" \
-		-f "$(ENV_DIR)/mongodb.yaml" \
-		-f "$(ENV_DIR)/mysql.yaml"
+		$(DB_VALUES)
+	kubectl label namespace $(NAMESPACE) app.kubernetes.io/part-of=roboshop --overwrite >/dev/null \
+		|| echo "db release installed; namespace label was not applied"
 
-install-app: ## Install or upgrade every application release. Example: make install-app ENV=dev
-	@for app in $(APP_NAMES); do \
-		$(MAKE) app appname=$$app ENV=$(ENV) NAMESPACE=$(NAMESPACE) || exit $$?; \
+install-app:
+	@for app in $(APPS); do \
+	  helm upgrade --install $$app ./roboshop \
+	    --namespace $(NAMESPACE) \
+	    --create-namespace \
+	    -f $(ENV_DIR)/common.yaml \
+	    -f $(ENV_DIR)/$$app.yaml; \
 	done
 
-install: install-db install-app ## Install the database, then every application. Example: make install ENV=dev
+install: install-db install-app
 
-template: ## Render the database and every application. Example: make template ENV=dev
-	helm template "$(DB_RELEASE)" "$(CHART_DB)" --namespace "$(NAMESPACE)" \
-		-f "$(ENV_DIR)/common.yaml" \
-		-f "$(ENV_DIR)/mongodb.yaml" \
-		-f "$(ENV_DIR)/mysql.yaml"
-	@for app in $(APP_NAMES); do \
-		echo "--- $$app ---"; \
-		helm template "roboshop-$(ENV)-$$app" "$(CHART_APP)" --namespace "$(NAMESPACE)" \
-			-f "$(ENV_DIR)/$$app.yaml" || exit $$?; \
+uninstall:
+	@for app in $(APPS); do \
+	  helm uninstall $$app --namespace $(NAMESPACE); \
 	done
-
-template-%: ## Render one component. Example: make template-cart ENV=dev
-	helm template "roboshop-$(ENV)-$*" "$(CHART_APP)" --namespace "$(NAMESPACE)" \
-		-f "$(ENV_DIR)/$*.yaml"
-
-lint: ## Lint the database and application charts. Example: make lint ENV=dev
-	helm lint "$(CHART_DB)" \
-		-f "$(ENV_DIR)/common.yaml" \
-		-f "$(ENV_DIR)/mongodb.yaml" \
-		-f "$(ENV_DIR)/mysql.yaml"
-	@for app in $(APP_NAMES); do \
-		helm lint "$(CHART_APP)" -f "$(ENV_DIR)/$$app.yaml" || exit $$?; \
-	done
-
-uninstall: ## Uninstall application releases, then the database. Example: make uninstall ENV=dev
-	@for app in $(UNINSTALL_NAMES); do \
-		helm uninstall "roboshop-$(ENV)-$$app" --namespace "$(NAMESPACE)" || exit $$?; \
-	done
-	helm uninstall "$(DB_RELEASE)" --namespace "$(NAMESPACE)"
+	helm uninstall db --namespace $(NAMESPACE)

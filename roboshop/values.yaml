@@ -1,0 +1,10 @@
+# One chart for every app. Pass that app's values file:
+#   helm upgrade --install cart ./roboshop -n roboshop -f env-dev/common.yaml -f env-dev/cart.yaml
+enabled: true
+
+partOf: roboshop
+imageRegistry: 633788536644.dkr.ecr.us-east-1.amazonaws.com
+
+namespace:
+  name: roboshop
+

@@ -1,34 +1,44 @@
-notification:
-  replicaCount: 1
-  configMap: true
-  image:
-    repository: 241227969816.dkr.ecr.us-east-1.amazonaws.com/notification
-    tag: latest
-    pullPolicy: Always
-  service:
-    port: 8008
-    portName: http
-  env:
-    BREVO_API_KEY: ""
-    FROM_EMAIL: noreply@roboshop.demo
-    FROM_NAME: RoboShop
-    PORT: "8008"
-  readinessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 10
-    periodSeconds: 10
-  livenessProbe:
-    httpGet:
-      path: /health
-      port: http
-    initialDelaySeconds: 20
-    periodSeconds: 20
-  resources:
-    requests:
-      cpu: 50m
-      memory: 128Mi
-    limits:
-      cpu: 500m
-      memory: 256Mi
+name: notification
+enabled: true
+replicas: 1
+image:
+  name: notification
+  tag: latest
+  pullPolicy: Always
+envFrom:
+  - configMapRef:
+      name: notification
+ports:
+  - name: http
+    containerPort: 8008
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 5
+  periodSeconds: 10
+livenessProbe:
+  httpGet:
+    path: /health
+    port: http
+  initialDelaySeconds: 15
+  periodSeconds: 20
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+service:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8008
+      targetPort: http
+configMaps:
+  - name: notification
+    data:
+      PORT: "8008"
+      BREVO_API_KEY: ""
+      FROM_EMAIL: noreply@roboshop.demo
+      FROM_NAME: RoboShop
