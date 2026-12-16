@@ -1,0 +1,73 @@
+{{- if .Values.mongodb }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-config
+  namespace: {{ include "roboshop-db.namespace" . }}
+data:
+{{ toYaml .Values.mongodb.env | indent 2 }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mongodb-init
+  namespace: {{ include "roboshop-db.namespace" . }}
+data:
+  master-data.js: |
+{{ .Files.Get "files/mongodb/master-data.js" | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb
+  namespace: {{ include "roboshop-db.namespace" . }}
+  labels:
+    app: mongodb
+spec:
+  replicas: {{ .Values.mongodb.replicaCount }}
+  selector:
+    matchLabels:
+      app: mongodb
+  template:
+    metadata:
+      labels:
+        app: mongodb
+    spec:
+      containers:
+        - name: mongodb
+          image: "{{ .Values.mongodb.image.repository }}:{{ .Values.mongodb.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.mongodb.service.port }}
+              name: {{ .Values.mongodb.service.portName }}
+          envFrom:
+            - configMapRef:
+                name: mongodb-config
+          volumeMounts:
+            - name: init
+              mountPath: {{ .Values.mongodb.init.mountPath }}
+          readinessProbe:
+{{ toYaml .Values.mongodb.readinessProbe | indent 12 }}
+          livenessProbe:
+{{ toYaml .Values.mongodb.livenessProbe | indent 12 }}
+          resources:
+{{ toYaml .Values.mongodb.resources | indent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: mongodb-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb
+  namespace: {{ include "roboshop-db.namespace" . }}
+  labels:
+    app: mongodb
+spec:
+  selector:
+    app: mongodb
+  ports:
+    - name: {{ .Values.mongodb.service.portName }}
+      port: {{ .Values.mongodb.service.port }}
+      targetPort: {{ .Values.mongodb.service.portName }}
+{{- end }}

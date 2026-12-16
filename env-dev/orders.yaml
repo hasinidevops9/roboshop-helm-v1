@@ -1,0 +1,46 @@
+orders:
+  replicaCount: 1
+  configMap: true
+  image:
+    repository: 241227969816.dkr.ecr.us-east-1.amazonaws.com/orders
+    tag: latest
+    pullPolicy: Always
+  service:
+    port: 8007
+    portName: http
+  env:
+    MONGO_URL: mongodb://mongodb:27017/orders
+    AMQP_HOST: rabbitmq
+    AMQP_USER: guest
+    AMQP_PASS: guest
+    NOTIFICATION_URL: http://notification:8008
+    SHIPPING_URL: http://shipping:8004
+    PORT: "8007"
+  initContainers:
+    - name: wait-for-deps
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - |
+          until nc -z mongodb 27017; do echo waiting for mongodb; sleep 2; done
+          until nc -z rabbitmq 5672; do echo waiting for rabbitmq; sleep 2; done
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 40
+    periodSeconds: 10
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 60
+    periodSeconds: 20
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi

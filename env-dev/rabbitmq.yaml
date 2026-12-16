@@ -1,0 +1,40 @@
+rabbitmq:
+  replicaCount: 1
+  image:
+    repository: rabbitmq
+    tag: "3.13"
+  service:
+    port: 5672
+    portName: amqp
+  env:
+    RABBITMQ_DEFAULT_USER: guest
+    RABBITMQ_DEFAULT_PASS: guest
+  configFile:
+    key: rabbitmq.conf
+    subPath: rabbitmq.conf
+    mountPath: /etc/rabbitmq/rabbitmq.conf
+    content: |
+      loopback_users = none
+  persistence:
+    name: rabbitmq-data
+    size: 1Gi
+    mountPath: /var/lib/rabbitmq
+    accessModes:
+      - ReadWriteOnce
+  readinessProbe:
+    exec:
+      command: ["rabbitmq-diagnostics", "-q", "ping"]
+    initialDelaySeconds: 20
+    periodSeconds: 10
+  livenessProbe:
+    exec:
+      command: ["rabbitmq-diagnostics", "-q", "ping"]
+    initialDelaySeconds: 40
+    periodSeconds: 20
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

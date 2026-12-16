@@ -1,0 +1,37 @@
+mysql:
+  replicaCount: 1
+  image:
+    repository: mysql
+    tag: "8.0"
+  service:
+    port: 3306
+    portName: mysql
+  env:
+    MYSQL_ROOT_PASSWORD: RoboShop@1
+  args:
+    - --character-set-server=utf8mb4
+    - --collation-server=utf8mb4_unicode_ci
+  init:
+    mountPath: /docker-entrypoint-initdb.d
+    files:
+      - 01-users.sql
+      - 02-catalogue.sql
+      - 03-cities.sql
+      - 04-ratings.sql
+  readinessProbe:
+    exec:
+      command: ["mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pRoboShop@1"]
+    initialDelaySeconds: 20
+    periodSeconds: 10
+  livenessProbe:
+    exec:
+      command: ["mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-pRoboShop@1"]
+    initialDelaySeconds: 40
+    periodSeconds: 20
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi

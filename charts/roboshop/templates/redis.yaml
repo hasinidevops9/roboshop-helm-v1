@@ -1,0 +1,65 @@
+{{- if .Values.redis }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.redis.persistence.name }}
+  namespace: {{ include "roboshop.namespace" . }}
+spec:
+  accessModes:
+{{ toYaml .Values.redis.persistence.accessModes | indent 4 }}
+  resources:
+    requests:
+      storage: {{ .Values.redis.persistence.size }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+  namespace: {{ include "roboshop.namespace" . }}
+  labels:
+    app: redis
+spec:
+  replicas: {{ .Values.redis.replicaCount }}
+  selector:
+    matchLabels:
+      app: redis
+  template:
+    metadata:
+      labels:
+        app: redis
+    spec:
+      containers:
+        - name: redis
+          image: "{{ .Values.redis.image.repository }}:{{ .Values.redis.image.tag }}"
+          ports:
+            - containerPort: {{ .Values.redis.service.port }}
+              name: {{ .Values.redis.service.portName }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.redis.persistence.mountPath }}
+          readinessProbe:
+{{ toYaml .Values.redis.readinessProbe | indent 12 }}
+          livenessProbe:
+{{ toYaml .Values.redis.livenessProbe | indent 12 }}
+          resources:
+{{ toYaml .Values.redis.resources | indent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.redis.persistence.name }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: {{ include "roboshop.namespace" . }}
+  labels:
+    app: redis
+spec:
+  selector:
+    app: redis
+  ports:
+    - name: {{ .Values.redis.service.portName }}
+      port: {{ .Values.redis.service.port }}
+      targetPort: {{ .Values.redis.service.portName }}
+{{- end }}
