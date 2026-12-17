@@ -2,5 +2,5 @@ apiVersion: v2
 name: roboshop
 description: Roboshop application chart. Install one app per release by passing that app's values file.
 type: application
-version: 0.1.5
+version: 0.1.6
 appVersion: "1.0.0"
